@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Pirate Ship Ladder Prototype - Optimized</title>
+
+<style>
+    * {
+        box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+        overflow: hidden;
+        background: #08131b;
+    }
+
+    #viewport {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+        background:
+            linear-gradient(#68c8ff 0%, #bceeff 38%, #1474ad 39%, #00466f 100%);
+        cursor: crosshair;
+    }
+
+    #world {
+        position: absolute;
+        width: 8200px;
+        height: 4000px;
+        transform-origin: 0 0;
+        will-change: transform;
+    }
+
+    #mapCanvas {
+        position: absolute;
+        left: 0;
+        top: 0;
+        z-index: 10;
+    }
+
+    #effectsCanvas {
+        position: absolute;
+        left: 0;
+        top: 0;
+        z-index: 80;
+        pointer-events: none;
+    }
+
+    #player {
+        position: absolute;
+        width: 54px;
+        height: 108px;
+        z-index: 200;
+        pointer-events: none;
+        transform-origin: center bottom;
+        will-change: transform, left, top;
+    }
+
+    .pirate-head {
+        position: absolute;
+        left: 11px;
+        top: 4px;
+        width: 34px;
+        height: 34px;
+        background: #d49a68;
+        border: 4px solid #2a1005;
+        border-radius: 50%;
+        z-index: 5;
+    }
+
+    .pirate-hat {
+        position: absolute;
+        left: 2px;
+        top: -2px;
+        width: 52px;
+        height: 22px;
+        background: #151515;
+        border: 4px solid #050505;
+        border-radius: 50% 50% 35% 35%;
+        z-index: 7;
+    }
+
+    .pirate-hat::before {
+        content: "";
+        position: absolute;
+        left: 13px;
+        top: -12px;
+        width: 20px;
+        height: 18px;
+        background: #151515;
+        border-radius: 50% 50% 0 0;
+        border: 3px solid #050505;
+    }
+
+    .pirate-eye {
+        position: absolute;
+        top: 17px;
+        width: 5px;
+        height: 5px;
+        background: #111;
+        border-radius: 50%;
+        z-index: 8;
+    }
+
+    .pirate-eye.left {
+        left: 20px;
+    }
+
+    .pirate-eye.right {
+        left: 33px;
+    }
+
+    .pirate-body {
+        position: absolute;
+        left: 9px;
+        top: 38px;
+        width: 38px;
+        height: 40px;
+        background: #b01616;
+        border: 4px solid #2a1005;
+        border-radius: 9px 9px 5px 5px;
+        z-index: 4;
+    }
+
+    .pirate-body::before {
+        content: "";
+        position: absolute;
+        left: 13px;
+        top: 0;
+        width: 6px;
+        height: 100%;
+        background: #f4e4c7;
+    }
+
+    .pirate-belt {
+        position: absolute;
+        left: 7px;
+        top: 64px;
+        width: 42px;
+        height: 10px;
+        background: #2a1005;
+        z-index: 9;
+    }
+
+    .pirate-arm {
+        position: absolute;
+        top: 43px;
+        width: 13px;
+        height: 36px;
+        background: #d49a68;
+        border: 3px solid #2a1005;
+        border-radius: 8px;
+        z-index: 3;
+        transform-origin: top center;
+    }
+
+    .pirate-arm.left {
+        left: -1px;
+        transform: rotate(12deg);
+    }
+
+    .pirate-arm.right {
+        right: -1px;
+        transform: rotate(-12deg);
+    }
+
+    .pirate-leg {
+        position: absolute;
+        top: 75px;
+        width: 16px;
+        height: 28px;
+        background: #25324a;
+        border: 3px solid #2a1005;
+        border-radius: 0 0 8px 8px;
+        z-index: 2;
+        transform-origin: top center;
+    }
+
+    .pirate-leg.left {
+        left: 10px;
+    }
+
+    .pirate-leg.right {
+        right: 10px;
+    }
+
+    .pirate-boot {
+        position: absolute;
+        top: 99px;
+        width: 22px;
+        height: 9px;
+        background: #15100c;
+        border-radius: 6px;
+        z-index: 10;
+    }
+
+    .pirate-boot.left {
+        left: 5px;
+    }
+
+    .pirate-boot.right {
+        right: 5px;
+    }
+
+    #player.walking .pirate-body {
+        animation: bodyBob 0.34s infinite ease-in-out;
+    }
+
+    #player.walking .pirate-arm.left {
+        animation: armSwingLeft 0.34s infinite ease-in-out;
+    }
+
+    #player.walking .pirate-arm.right {
+        animation: armSwingRight 0.34s infinite ease-in-out;
+    }
+
+    #player.walking .pirate-leg.left {
+        animation: legSwingLeft 0.34s infinite ease-in-out;
+    }
+
+    #player.walking .pirate-leg.right {
+        animation: legSwingRight 0.34s infinite ease-in-out;
+    }
+
+    #player.climbing .pirate-body {
+        animation: climbBob 0.42s infinite ease-in-out;
+    }
+
+    #player.climbing .pirate-arm.left {
+        animation: climbArmLeft 0.42s infinite ease-in-out;
+    }
+
+    #player.climbing .pirate-arm.right {
+        animation: climbArmRight 0.42s infinite ease-in-out;
+    }
+
+    #player.climbing .pirate-leg.left {
+        animation: climbLegLeft 0.42s infinite ease-in-out;
+    }
+
+    #player.climbing .pirate-leg.right {
+        animation: climbLegRight 0.42s infinite ease-in-out;
+    }
+
+    #player.sprinting .pirate-body {
+        animation-duration: 0.23s;
+    }
+
+    #player.sprinting .pirate-arm.left,
+    #player.sprinting .pirate-arm.right,
+    #player.sprinting .pirate-leg.left,
+    #player.sprinting .pirate-leg.right {
+        animation-duration: 0.23s;
+    }
+
+    @keyframes bodyBob {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(3px); }
+    }
+
+    @keyframes armSwingLeft {
+        0%, 100% { transform: rotate(26deg); }
+        50% { transform: rotate(-18deg); }
+    }
+
+    @keyframes armSwingRight {
+        0%, 100% { transform: rotate(-26deg); }
+        50% { transform: rotate(18deg); }
+    }
+
+    @keyframes legSwingLeft {
+        0%, 100% { transform: rotate(-14deg); }
+        50% { transform: rotate(18deg); }
+    }
+
+    @keyframes legSwingRight {
+        0%, 100% { transform: rotate(14deg); }
+        50% { transform: rotate(-18deg); }
+    }
+
+    @keyframes climbBob {
+        0%, 100% { transform: translateY(-1px); }
+        50% { transform: translateY(4px); }
+    }
+
+    @keyframes climbArmLeft {
+        0%, 100% { transform: rotate(-35deg) translateY(-3px); }
+        50% { transform: rotate(18deg) translateY(4px); }
+    }
+
+    @keyframes climbArmRight {
+        0%, 100% { transform: rotate(35deg) translateY(4px); }
+        50% { transform: rotate(-18deg) translateY(-3px); }
+    }
+
+    @keyframes climbLegLeft {
+        0%, 100% { transform: rotate(18deg) translateY(3px); }
+        50% { transform: rotate(-12deg) translateY(-3px); }
+    }
+
+    @keyframes climbLegRight {
+        0%, 100% { transform: rotate(-18deg) translateY(-3px); }
+        50% { transform: rotate(12deg) translateY(3px); }
+    }
+</style>
+</head>
+
+<body>
+<div id="viewport">
+    <div id="world">
+        <canvas id="mapCanvas" width="8200" height="4000"></canvas>
+        <canvas id="effectsCanvas" width="8200" height="4000"></canvas>
+
+        <div id="player">
+            <div class="pirate-hat"></div>
+            <div class="pirate-head"></div>
+            <div class="pirate-eye left"></div>
+            <div class="pirate-eye right"></div>
+            <div class="pirate-arm left"></div>
+            <div class="pirate-arm right"></div>
+            <div class="pirate-body"></div>
+            <div class="pirate-belt"></div>
+            <div class="pirate-leg left"></div>
+            <div class="pirate-leg right"></div>
+            <div class="pirate-boot left"></div>
+            <div class="pirate-boot right"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const viewport = document.getElementById("viewport");
+    const world = document.getElementById("world");
+    const playerEl = document.getElementById("player");
+    const canvas = document.getElementById("mapCanvas");
+    const ctx = canvas.getContext("2d");
+    const effectsCanvas = document.getElementById("effectsCanvas");
+    const fx = effectsCanvas.getContext("2d");
+
+    const WORLD_WIDTH = 8200;
+    const WORLD_HEIGHT = 4000;
+
+    const SHIP_X = 700;
+    const SHIP_Y = 520;
+
+    const CUTAWAY_X = SHIP_X + 790;
+    const CUTAWAY_Y = SHIP_Y + 1320;
+    const CUTAWAY_W = 5000;
+    const CUTAWAY_H = 950;
+
+    const FLOOR_H = 34;
+    const LADDER_W = 82;
+
+    const LEVELS = {
+        upper: 240,
+        middle: 450,
+        lower: 660,
+        bottom: 870
+    };
+
+    let cameraX = 0;
+    let cameraY = 0;
+
+    const player = {
+        x: CUTAWAY_X + 160,
+        y: CUTAWAY_Y + LEVELS.bottom - 108,
+        width: 54,
+        height: 108,
+        vx: 0,
+        vy: 0,
+        speed: 6.4,
+        sprintMultiplier: 1.55,
+        climbSpeed: 5.4,
+        jumpPower: 19,
+        gravity: 0.9,
+        friction: 0.78,
+        maxFall: 22,
+        onGround: false,
+        onLadder: false,
+        climbing: false,
+        facing: 1,
+        ladderExitCooldown: 0,
+        sprinting: false
+    };
+
+    const SPAWN_X = CUTAWAY_X + 160;
+    const SPAWN_Y = CUTAWAY_Y + LEVELS.bottom - player.height;
+
+    const keys = {
+        left: false,
+        right: false,
+        up: false,
+        down: false,
+        shift: false
+    };
+
+    const collisionRects = [];
+    const ladders = [];
+    const holes = [];
+    const particles = [];
+
+    function addCollisionRect(x, y, w, h, type = "solid") {
+        collisionRects.push({ x, y, w, h, type });
+    }
+
+    function addLadder(x, y, w, h) {
+        ladders.push({ x, y, w, h });
+    }
+
+    function rectsOverlap(a, b) {
+        return (
+            a.x < b.x + b.w &&
+            a.x + a.w > b.x &&
+            a.y < b.y + b.h &&
+            a.y + a.h > b.y
+        );
+    }
+
+    function getPlayerRect(x = player.x, y = player.y) {
+        return {
+            x,
+            y,
+            w: player.width,
+            h: player.height
+        };
+    }
+
+    function getPlayerCenterX() {
+        return player.x + player.width / 2;
+    }
+
+    function getCurrentLadder() {
+        const centerX = getPlayerCenterX();
+        const playerRect = getPlayerRect();
+
+        for (const ladder of ladders) {
+            const horizontallyInside =
+                centerX >= ladder.x - 12 &&
+                centerX <= ladder.x + ladder.w + 12;
+
+            const activationTop = ladder.y - player.height;
+            const activationBottom = ladder.y + ladder.h + player.height;
+
+            const verticallyInActivationZone =
+                playerRect.y + playerRect.h >= activationTop &&
+                playerRect.y <= activationBottom;
+
+            if (horizontallyInside && verticallyInActivationZone) {
+                return ladder;
+            }
+        }
+
+        return null;
+    }
+
+    function drawCircle(context, x, y, r, fill, stroke = null, lineWidth = 1) {
+        context.beginPath();
+        context.arc(x, y, r, 0, Math.PI * 2);
+        context.fillStyle = fill;
+        context.fill();
+
+        if (stroke) {
+            context.strokeStyle = stroke;
+            context.lineWidth = lineWidth;
+            context.stroke();
+        }
+    }
+
+    function drawCloud(x, y, scale) {
+        drawCircle(ctx, x, y + 35 * scale, 45 * scale, "rgba(255,255,255,0.82)");
+        drawCircle(ctx, x + 70 * scale, y, 70 * scale, "rgba(255,255,255,0.82)");
+        drawCircle(ctx, x + 160 * scale, y + 5 * scale, 85 * scale, "rgba(255,255,255,0.82)");
+
+        ctx.beginPath();
+        ctx.roundRect(x - 30 * scale, y + 30 * scale, 250 * scale, 80 * scale, 45 * scale);
+        ctx.fillStyle = "rgba(255,255,255,0.82)";
+        ctx.fill();
+    }
+
+    function drawWave(x, y, w) {
+        ctx.beginPath();
+        ctx.arc(x, y, w / 2, Math.PI, Math.PI * 2);
+        ctx.strokeStyle = "rgba(255,255,255,0.65)";
+        ctx.lineWidth = 12;
+        ctx.stroke();
+    }
+
+    function drawFloor(y) {
+        const gx = CUTAWAY_X + 40;
+        const gy = CUTAWAY_Y + y;
+        const w = CUTAWAY_W - 80;
+        const h = FLOOR_H;
+
+        ctx.fillStyle = "#9f5b2d";
+        ctx.strokeStyle = "#1a0903";
+        ctx.lineWidth = 4;
+        ctx.fillRect(gx, gy, w, h);
+        ctx.strokeRect(gx, gy, w, h);
+
+        ctx.fillStyle = "#d99b54";
+        ctx.fillRect(gx, gy, w, 8);
+
+        ctx.fillStyle = "#1a0903";
+        ctx.fillRect(gx, gy + h - 8, w, 8);
+
+        for (let px = gx + 30; px < gx + w; px += 110) {
+            ctx.fillStyle = "rgba(40, 12, 3, 0.35)";
+            ctx.fillRect(px, gy + 8, 7, h - 16);
+        }
+
+        addCollisionRect(gx, gy, w, h, "floor");
+    }
+
+    function drawWall(x, y, w, h, solid = true) {
+        const gx = CUTAWAY_X + x;
+        const gy = CUTAWAY_Y + y;
+
+        ctx.fillStyle = "#2a1005";
+        ctx.strokeStyle = "#120501";
+        ctx.lineWidth = 5;
+        ctx.fillRect(gx, gy, w, h);
+        ctx.strokeRect(gx, gy, w, h);
+
+        if (solid) {
+            addCollisionRect(gx, gy, w, h, "wall");
+        }
+    }
+
+    function drawDecorativeSupport(x) {
+        drawWall(x, 50, 28, 866, false);
+    }
+
+    function drawLadder(x, y1, y2) {
+        const gx = CUTAWAY_X + x;
+        const gy = CUTAWAY_Y + y1;
+        const h = y2 - y1 + FLOOR_H;
+
+        const railInset = 16;
+        const railW = 8;
+        const rungH = 8;
+
+        ctx.fillStyle = "#c99255";
+        ctx.strokeStyle = "#351606";
+        ctx.lineWidth = 3;
+
+        ctx.fillRect(gx + railInset, gy, railW, h);
+        ctx.strokeRect(gx + railInset, gy, railW, h);
+
+        ctx.fillRect(gx + LADDER_W - railInset - railW, gy, railW, h);
+        ctx.strokeRect(gx + LADDER_W - railInset - railW, gy, railW, h);
+
+        for (let ry = gy + 28; ry < gy + h - 16; ry += 42) {
+            ctx.fillStyle = "#d7a061";
+            ctx.fillRect(gx + railInset, ry, LADDER_W - railInset * 2, rungH);
+            ctx.strokeStyle = "#351606";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(gx + railInset, ry, LADDER_W - railInset * 2, rungH);
+        }
+
+        addLadder(gx, gy, LADDER_W, h);
+    }
+
+    function drawCrate(x, y) {
+        const gx = CUTAWAY_X + x;
+        const gy = CUTAWAY_Y + y;
+
+        ctx.fillStyle = "#a96a34";
+        ctx.strokeStyle = "#351606";
+        ctx.lineWidth = 7;
+        ctx.fillRect(gx, gy, 110, 100);
+        ctx.strokeRect(gx, gy, 110, 100);
+
+        ctx.fillStyle = "rgba(45,16,4,.7)";
+        ctx.fillRect(gx + 45, gy, 10, 100);
+        ctx.fillRect(gx, gy + 43, 110, 10);
+    }
+
+    function drawBarrel(x, y) {
+        const gx = CUTAWAY_X + x;
+        const gy = CUTAWAY_Y + y;
+
+        ctx.fillStyle = "#8d4d25";
+        ctx.strokeStyle = "#351606";
+        ctx.lineWidth = 7;
+
+        ctx.beginPath();
+        ctx.roundRect(gx, gy, 90, 120, 42);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#1d0902";
+        ctx.fillRect(gx - 3, gy + 28, 96, 9);
+        ctx.fillRect(gx - 3, gy + 82, 96, 9);
+    }
+
+    function drawLantern(x, y) {
+        const gx = CUTAWAY_X + x;
+        const gy = CUTAWAY_Y + y;
+
+        ctx.fillStyle = "#150702";
+        ctx.fillRect(gx + 22, gy - 70, 9, 70);
+
+        ctx.shadowColor = "#ff9d28";
+        ctx.shadowBlur = 48;
+        ctx.fillStyle = "#ffbf45";
+        ctx.strokeStyle = "#1b0902";
+        ctx.lineWidth = 7;
+
+        ctx.beginPath();
+        ctx.roundRect(gx, gy, 56, 72, 24);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+    }
+
+    function drawCannon(x, y) {
+        const gx = CUTAWAY_X + x;
+        const gy = CUTAWAY_Y + y;
+
+        ctx.fillStyle = "#202020";
+        ctx.beginPath();
+        ctx.roundRect(gx, gy, 190, 58, 35);
+        ctx.fill();
+
+        ctx.fillStyle = "#111";
+        ctx.beginPath();
+        ctx.ellipse(gx + 210, gy + 29, 33, 17, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        drawCircle(ctx, gx + 70, gy + 88, 23, "#121212");
+        drawCircle(ctx, gx + 150, gy + 88, 23, "#121212");
+    }
+
+    function drawRope(x, y) {
+        const gx = CUTAWAY_X + x;
+        const gy = CUTAWAY_Y + y;
+
+        ctx.strokeStyle = "#c99255";
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.arc(gx + 45, gy + 45, 38, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#3a1707";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(gx + 45, gy + 45, 24, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    function drawPorthole(x, y) {
+        const gx = SHIP_X + x;
+        const gy = SHIP_Y + y;
+
+        drawCircle(ctx, gx, gy, 48, "#12344d", "#d09a3e", 12);
+    }
+
+    function drawShipExterior() {
+        const oceanGradient = ctx.createLinearGradient(0, 1650, 0, WORLD_HEIGHT);
+        oceanGradient.addColorStop(0, "#1474ad");
+        oceanGradient.addColorStop(1, "#00375d");
+        ctx.fillStyle = oceanGradient;
+        ctx.fillRect(0, 1650, WORLD_WIDTH, WORLD_HEIGHT - 1650);
+
+        ctx.shadowColor = "#ffdc62";
+        ctx.shadowBlur = 100;
+        drawCircle(ctx, 6705, 335, 105, "#ffdc62");
+        ctx.shadowBlur = 0;
+
+        drawCloud(500, 260, 1.2);
+        drawCloud(2900, 190, 1.0);
+        drawCloud(5400, 370, 0.92);
+
+        drawWave(250, 1820, 500);
+        drawWave(1050, 1910, 500);
+        drawWave(1950, 1800, 500);
+        drawWave(3050, 1940, 500);
+        drawWave(4400, 1805, 500);
+        drawWave(5850, 1915, 500);
+        drawWave(7050, 1830, 500);
+
+        ctx.fillStyle = "#f3ecd9";
+        ctx.beginPath();
+        ctx.moveTo(SHIP_X + 3000, SHIP_Y + 610);
+        ctx.lineTo(SHIP_X + 1300, SHIP_Y + 140);
+        ctx.lineTo(SHIP_X + 1300, SHIP_Y + 1080);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#fff5dd";
+        ctx.beginPath();
+        ctx.moveTo(SHIP_X + 3450, SHIP_Y + 120);
+        ctx.lineTo(SHIP_X + 5230, SHIP_Y + 620);
+        ctx.lineTo(SHIP_X + 3450, SHIP_Y + 1120);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#fff8e9";
+        ctx.beginPath();
+        ctx.moveTo(SHIP_X + 3450, SHIP_Y - 95);
+        ctx.lineTo(SHIP_X + 4370, SHIP_Y + 155);
+        ctx.lineTo(SHIP_X + 3450, SHIP_Y + 405);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#75401f";
+        ctx.strokeStyle = "#1c0a03";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.roundRect(SHIP_X + 3340, SHIP_Y - 120, 70, 1450, 35);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#321507";
+        ctx.strokeStyle = "#1c0a03";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.roundRect(SHIP_X + 2290, SHIP_Y + 130, 2200, 42, 24);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.roundRect(SHIP_X + 1890, SHIP_Y + 530, 3000, 46, 26);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#1c0a03";
+        ctx.fillRect(SHIP_X + 3364, SHIP_Y - 300, 22, 240);
+
+        ctx.fillStyle = "#111";
+        ctx.beginPath();
+        ctx.roundRect(SHIP_X + 3384, SHIP_Y - 290, 330, 165, 24);
+        ctx.fill();
+
+        ctx.font = "105px serif";
+        ctx.fillStyle = "white";
+        ctx.fillText("☠", SHIP_X + 3487, SHIP_Y - 162);
+
+        ctx.fillStyle = "#260e04";
+        ctx.fillRect(SHIP_X + 800, SHIP_Y + 1025, 2900, 16);
+        for (let x = SHIP_X + 800; x < SHIP_X + 3700; x += 140) {
+            ctx.fillRect(x, SHIP_Y + 1025, 12, 140);
+        }
+
+        ctx.fillRect(SHIP_X + 4000, SHIP_Y + 1025, 1500, 16);
+        for (let x = SHIP_X + 4000; x < SHIP_X + 5500; x += 140) {
+            ctx.fillRect(x, SHIP_Y + 1025, 12, 140);
+        }
+
+        ctx.fillStyle = "#8a4a25";
+        ctx.strokeStyle = "#260e04";
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.roundRect(SHIP_X + 50, SHIP_Y + 850, 900, 1100, 120);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#7b3f1d";
+        ctx.strokeStyle = "#260e04";
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.roundRect(SHIP_X + 360, SHIP_Y + 1200, 6150, 1220, 280);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(30,10,2,.35)";
+        ctx.lineWidth = 18;
+        for (let y = SHIP_Y + 1390; y < SHIP_Y + 2250; y += 230) {
+            ctx.beginPath();
+            ctx.moveTo(SHIP_X + 400, y);
+            ctx.lineTo(SHIP_X + 6450, y);
+            ctx.stroke();
+        }
+
+        ctx.strokeStyle = "rgba(38,14,4,.22)";
+        ctx.lineWidth = 8;
+        for (let x = SHIP_X + 450; x < SHIP_X + 6400; x += 145) {
+            ctx.beginPath();
+            ctx.moveTo(x, SHIP_Y + 1230);
+            ctx.lineTo(x, SHIP_Y + 2300);
+            ctx.stroke();
+        }
+
+        ctx.save();
+        ctx.translate(SHIP_X + 6100, SHIP_Y + 1040);
+        ctx.transform(1, 0, -0.67, 1, 0, 0);
+        ctx.fillStyle = "#7a3f1d";
+        ctx.strokeStyle = "#260e04";
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.roundRect(0, 0, 780, 870, 140);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = "#2b1105";
+        ctx.strokeStyle = "#180803";
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.roundRect(SHIP_X + 480, SHIP_Y + 1160, 5900, 75, 32);
+        ctx.fill();
+        ctx.stroke();
+
+        drawPorthole(470, 1550);
+        drawPorthole(5750, 1550);
+    }
+
+    function drawCutawayBackground() {
+        ctx.fillStyle = "#351606";
+        ctx.strokeStyle = "#150702";
+        ctx.lineWidth = 14;
+        ctx.fillRect(CUTAWAY_X, CUTAWAY_Y, CUTAWAY_W, CUTAWAY_H);
+        ctx.strokeRect(CUTAWAY_X, CUTAWAY_Y, CUTAWAY_W, CUTAWAY_H);
+
+        ctx.strokeStyle = "rgba(255,255,255,.035)";
+        ctx.lineWidth = 6;
+
+        for (let x = CUTAWAY_X; x < CUTAWAY_X + CUTAWAY_W; x += 160) {
+            ctx.beginPath();
+            ctx.moveTo(x, CUTAWAY_Y);
+            ctx.lineTo(x, CUTAWAY_Y + CUTAWAY_H);
+            ctx.stroke();
+        }
+
+        for (let y = CUTAWAY_Y; y < CUTAWAY_Y + CUTAWAY_H; y += 130) {
+            ctx.beginPath();
+            ctx.moveTo(CUTAWAY_X, y);
+            ctx.lineTo(CUTAWAY_X + CUTAWAY_W, y);
+            ctx.stroke();
+        }
+
+        const gradient = ctx.createRadialGradient(
+            CUTAWAY_X + CUTAWAY_W / 2,
+            CUTAWAY_Y + CUTAWAY_H / 2,
+            100,
+            CUTAWAY_X + CUTAWAY_W / 2,
+            CUTAWAY_Y + CUTAWAY_H / 2,
+            2700
+        );
+
+        gradient.addColorStop(0, "rgba(255,255,255,0)");
+        gradient.addColorStop(1, "rgba(0,0,0,0.65)");
+
+        ctx.fillStyle = gradient;
+        ctx.fillRect(CUTAWAY_X, CUTAWAY_Y, CUTAWAY_W, CUTAWAY_H);
+    }
+
+    function drawHolePermanent(hole) {
+        const { x, y, radius } = hole;
+
+        ctx.save();
+
+        const blastGradient = ctx.createRadialGradient(
+            x,
+            y,
+            radius * 0.1,
+            x,
+            y,
+            radius * 1.7
+        );
+
+        blastGradient.addColorStop(0, "rgba(0, 0, 0, 0.96)");
+        blastGradient.addColorStop(0.35, "rgba(20, 8, 3, 0.96)");
+        blastGradient.addColorStop(0.75, "rgba(70, 28, 8, 0.45)");
+        blastGradient.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+        ctx.fillStyle = blastGradient;
+        ctx.beginPath();
+        ctx.arc(x, y, radius * 1.7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+
+        for (let i = 0; i < hole.points.length; i++) {
+            const point = hole.points[i];
+            const px = x + Math.cos(point.angle) * point.distance;
+            const py = y + Math.sin(point.angle) * point.distance;
+
+            if (i === 0) {
+                ctx.moveTo(px, py);
+            } else {
+                ctx.lineTo(px, py);
+            }
+        }
+
+        ctx.closePath();
+        ctx.fillStyle = "#050201";
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(25, 8, 2, 0.95)";
+        ctx.lineWidth = 16;
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(125, 62, 25, 0.75)";
+        ctx.lineWidth = 7;
+        ctx.stroke();
+
+        for (const crack of hole.cracks) {
+            const start = radius * 0.55;
+            const end = crack.length;
+
+            ctx.beginPath();
+            ctx.moveTo(
+                x + Math.cos(crack.angle) * start,
+                y + Math.sin(crack.angle) * start
+            );
+            ctx.lineTo(
+                x + Math.cos(crack.angle) * end,
+                y + Math.sin(crack.angle) * end
+            );
+
+            ctx.strokeStyle = "rgba(20, 6, 2, 0.9)";
+            ctx.lineWidth = crack.width;
+            ctx.stroke();
+        }
+
+        for (const splinter of hole.splinters) {
+            ctx.save();
+
+            ctx.translate(x + splinter.x, y + splinter.y);
+            ctx.rotate(splinter.angle);
+
+            ctx.fillStyle = "#8a4a24";
+            ctx.strokeStyle = "#2a1005";
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+            ctx.moveTo(0, -splinter.width / 2);
+            ctx.lineTo(splinter.length, 0);
+            ctx.lineTo(0, splinter.width / 2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        ctx.restore();
+    }
+
+    function Hole(x, y, radius = 90, direction = 1) {
+        const hole = {
+            x,
+            y,
+            radius,
+            direction,
+            points: [],
+            cracks: [],
+            splinters: []
+        };
+
+        const pointCount = 30;
+
+        for (let i = 0; i < pointCount; i++) {
+            const angle = (i / pointCount) * Math.PI * 2;
+            const wobble = 0.62 + Math.random() * 0.48;
+
+            hole.points.push({
+                angle,
+                distance: radius * wobble
+            });
+        }
+
+        for (let i = 0; i < 18; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const length = radius * (0.7 + Math.random() * 1.25);
+
+            hole.cracks.push({
+                angle,
+                length,
+                width: 2 + Math.random() * 5
+            });
+        }
+
+        for (let i = 0; i < 28; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = radius * (0.72 + Math.random() * 0.55);
+
+            hole.splinters.push({
+                x: Math.cos(angle) * dist,
+                y: Math.sin(angle) * dist,
+                angle,
+                length: 18 + Math.random() * 50,
+                width: 5 + Math.random() * 10
+            });
+        }
+
+        holes.push(hole);
+        drawHolePermanent(hole);
+
+        for (let i = 0; i < 45; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 1.5 + Math.random() * 5;
+
+            particles.push({
+                type: "smoke",
+                x,
+                y,
+                vx: Math.cos(angle) * speed + direction * 2.2,
+                vy: Math.sin(angle) * speed - Math.random() * 2,
+                life: 55 + Math.random() * 45,
+                maxLife: 100,
+                size: 18 + Math.random() * 34,
+                gravity: -0.008
+            });
+        }
+
+        for (let i = 0; i < 34; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 3 + Math.random() * 8;
+
+            particles.push({
+                type: "wood",
+                x,
+                y,
+                vx: Math.cos(angle) * speed + direction * 3,
+                vy: Math.sin(angle) * speed - Math.random() * 4,
+                life: 45 + Math.random() * 45,
+                maxLife: 90,
+                size: 8 + Math.random() * 18,
+                rotation: Math.random() * Math.PI * 2,
+                spin: -0.18 + Math.random() * 0.36,
+                gravity: 0.22
+            });
+        }
+
+        for (let i = 0; i < 20; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 4 + Math.random() * 10;
+
+            particles.push({
+                type: "spark",
+                x,
+                y,
+                vx: Math.cos(angle) * speed + direction * 2,
+                vy: Math.sin(angle) * speed,
+                life: 15 + Math.random() * 16,
+                maxLife: 31,
+                size: 3 + Math.random() * 5,
+                gravity: 0.05
+            });
+        }
+    }
+
+    function updateParticles() {
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += p.gravity;
+            p.life--;
+
+            if (p.type === "smoke") {
+                p.vx *= 0.982;
+                p.vy *= 0.982;
+                p.size *= 1.008;
+            }
+
+            if (p.type === "wood") {
+                p.rotation += p.spin;
+                p.vx *= 0.992;
+            }
+
+            if (p.life <= 0) {
+                particles.splice(i, 1);
+            }
+        }
+    }
+
+    function drawParticles() {
+        fx.clearRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+        for (const p of particles) {
+            const alpha = Math.max(0, p.life / p.maxLife);
+
+            fx.save();
+
+            if (p.type === "smoke") {
+                fx.globalAlpha = alpha * 0.42;
+                fx.fillStyle = "rgba(35, 35, 35, 1)";
+                fx.beginPath();
+                fx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                fx.fill();
+            }
+
+            if (p.type === "wood") {
+                fx.globalAlpha = alpha;
+                fx.translate(p.x, p.y);
+                fx.rotate(p.rotation);
+
+                fx.fillStyle = "#8a4a24";
+                fx.strokeStyle = "#2a1005";
+                fx.lineWidth = 2;
+
+                fx.fillRect(-p.size / 2, -3, p.size, 6);
+                fx.strokeRect(-p.size / 2, -3, p.size, 6);
+            }
+
+            if (p.type === "spark") {
+                fx.globalAlpha = alpha;
+                fx.fillStyle = "#ffcf5a";
+                fx.beginPath();
+                fx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                fx.fill();
+            }
+
+            fx.restore();
+        }
+    }
+
+    function buildStaticMapAndCollision() {
+        collisionRects.length = 0;
+        ladders.length = 0;
+
+        ctx.clearRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+        drawShipExterior();
+        drawCutawayBackground();
+
+        drawWall(0, 0, 34, 950);
+        drawWall(4966, 0, 34, 950);
+        drawWall(0, 0, 5000, 34);
+        drawWall(0, 916, 5000, 34);
+
+        drawDecorativeSupport(700);
+        drawDecorativeSupport(1480);
+        drawDecorativeSupport(2360);
+        drawDecorativeSupport(3180);
+        drawDecorativeSupport(3980);
+
+        drawFloor(LEVELS.upper);
+        drawFloor(LEVELS.middle);
+        drawFloor(LEVELS.lower);
+        drawFloor(LEVELS.bottom);
+
+        drawLadder(650, LEVELS.lower, LEVELS.bottom);
+        drawLadder(1430, LEVELS.lower, LEVELS.bottom);
+        drawLadder(2310, LEVELS.lower, LEVELS.bottom);
+        drawLadder(3130, LEVELS.lower, LEVELS.bottom);
+        drawLadder(3930, LEVELS.lower, LEVELS.bottom);
+
+        drawLadder(870, LEVELS.middle, LEVELS.lower);
+        drawLadder(1660, LEVELS.middle, LEVELS.lower);
+        drawLadder(2500, LEVELS.middle, LEVELS.lower);
+        drawLadder(3280, LEVELS.middle, LEVELS.lower);
+        drawLadder(4080, LEVELS.middle, LEVELS.lower);
+
+        drawLadder(1160, LEVELS.upper, LEVELS.middle);
+        drawLadder(2040, LEVELS.upper, LEVELS.middle);
+        drawLadder(2900, LEVELS.upper, LEVELS.middle);
+        drawLadder(3780, LEVELS.upper, LEVELS.middle);
+
+        drawLantern(360, 120);
+        drawLantern(1500, 110);
+        drawLantern(2800, 110);
+        drawLantern(4100, 120);
+
+        drawCrate(250, 770);
+        drawCrate(365, 770);
+        drawCrate(1450, 560);
+        drawCrate(2740, 352);
+        drawCrate(4150, 770);
+
+        drawBarrel(650, 750);
+        drawBarrel(1800, 540);
+        drawBarrel(3300, 332);
+        drawBarrel(4400, 750);
+
+        drawCannon(2200, 752);
+        drawCannon(3600, 542);
+
+        drawRope(920, 760);
+        drawRope(2500, 550);
+        drawRope(4550, 340);
+
+        addCollisionRect(
+            SHIP_X + 480,
+            SHIP_Y + 1160,
+            5900,
+            75,
+            "deck"
+        );
+
+        addCollisionRect(1000, 980, 80, 2200, "blocker");
+        addCollisionRect(7200, 980, 80, 2200, "blocker");
+
+        for (const hole of holes) {
+            drawHolePermanent(hole);
+        }
+    }
+
+    function isFloorLike(rect) {
+        return rect.type === "floor" || rect.type === "deck";
+    }
+
+    function shouldIgnoreCollision(rect) {
+        return player.climbing && isFloorLike(rect);
+    }
+
+    function moveX() {
+        player.x += player.vx;
+
+        let p = getPlayerRect();
+
+        for (const r of collisionRects) {
+            if (shouldIgnoreCollision(r)) {
+                continue;
+            }
+
+            if (rectsOverlap(p, r)) {
+                if (player.vx > 0) {
+                    player.x = r.x - player.width;
+                } else if (player.vx < 0) {
+                    player.x = r.x + r.w;
+                }
+
+                player.vx = 0;
+                p = getPlayerRect();
+            }
+        }
+    }
+
+    function moveY() {
+        player.y += player.vy;
+        player.onGround = false;
+
+        let p = getPlayerRect();
+
+        for (const r of collisionRects) {
+            if (shouldIgnoreCollision(r)) {
+                continue;
+            }
+
+            if (rectsOverlap(p, r)) {
+                if (player.vy > 0) {
+                    player.y = r.y - player.height;
+                    player.vy = 0;
+                    player.onGround = true;
+                } else if (player.vy < 0) {
+                    player.y = r.y + r.h;
+                    player.vy = 0;
+                }
+
+                p = getPlayerRect();
+            }
+        }
+    }
+
+    function respawnPlayer() {
+        player.x = SPAWN_X;
+        player.y = SPAWN_Y;
+        player.vx = 0;
+        player.vy = 0;
+        player.climbing = false;
+        player.ladderExitCooldown = 0;
+    }
+
+    function updatePlayer() {
+        if (player.ladderExitCooldown > 0) {
+            player.ladderExitCooldown--;
+        }
+
+        const ladder = getCurrentLadder();
+        player.onLadder = ladder !== null;
+
+        let horizontalInput = 0;
+
+        if (keys.left) {
+            horizontalInput -= 1;
+        }
+
+        if (keys.right) {
+            horizontalInput += 1;
+        }
+
+        const verticalClimbInput = keys.up || keys.down;
+
+        if (player.climbing && horizontalInput !== 0) {
+            player.climbing = false;
+            player.ladderExitCooldown = 12;
+            player.vy = 0;
+        }
+
+        if (
+            player.onLadder &&
+            verticalClimbInput &&
+            player.ladderExitCooldown <= 0
+        ) {
+            player.climbing = true;
+        }
+
+        if (!player.onLadder) {
+            player.climbing = false;
+        }
+
+        player.sprinting = keys.shift && horizontalInput !== 0 && !player.climbing;
+
+        const currentSpeed = player.sprinting
+            ? player.speed * player.sprintMultiplier
+            : player.speed;
+
+        if (horizontalInput !== 0) {
+            player.vx = horizontalInput * currentSpeed;
+            player.facing = horizontalInput;
+        } else {
+            player.vx *= player.friction;
+
+            if (Math.abs(player.vx) < 0.05) {
+                player.vx = 0;
+            }
+        }
+
+        if (player.climbing && ladder) {
+            player.vy = 0;
+
+            const ladderCenter = ladder.x + ladder.w / 2;
+            const playerCenter = player.x + player.width / 2;
+            const centerDelta = ladderCenter - playerCenter;
+
+            player.x += centerDelta * 0.18;
+
+            const climbSpeed = keys.shift
+                ? player.climbSpeed * 1.25
+                : player.climbSpeed;
+
+            if (keys.up) {
+                player.vy = -climbSpeed;
+            } else if (keys.down) {
+                player.vy = climbSpeed;
+            } else {
+                player.vy = 0;
+            }
+
+            const topFeetY = ladder.y;
+            const bottomFeetY = ladder.y + ladder.h;
+            const nextFeetY = player.y + player.height + player.vy;
+
+            if (nextFeetY < topFeetY) {
+                player.y = topFeetY - player.height;
+                player.vy = 0;
+                player.climbing = false;
+                player.ladderExitCooldown = 12;
+            }
+
+            if (nextFeetY > bottomFeetY) {
+                player.y = bottomFeetY - player.height;
+                player.vy = 0;
+                player.climbing = false;
+                player.ladderExitCooldown = 12;
+            }
+        } else {
+            if (keys.up && player.onGround) {
+                player.vy = -player.jumpPower;
+                player.onGround = false;
+            }
+
+            player.vy += player.gravity;
+
+            if (player.vy > player.maxFall) {
+                player.vy = player.maxFall;
+            }
+        }
+
+        moveX();
+        moveY();
+
+        if (player.y > 3600) {
+            respawnPlayer();
+        }
+
+        playerEl.style.left = `${player.x}px`;
+        playerEl.style.top = `${player.y}px`;
+        playerEl.style.transform = `scaleX(${player.facing})`;
+
+        const isWalking =
+            Math.abs(player.vx) > 0.4 &&
+            player.onGround &&
+            !player.climbing;
+
+        const isClimbing =
+            player.climbing &&
+            Math.abs(player.vy) > 0.1;
+
+        playerEl.classList.toggle("walking", isWalking);
+        playerEl.classList.toggle("climbing", isClimbing);
+        playerEl.classList.toggle("sprinting", player.sprinting);
+    }
+
+    function updateCamera() {
+        const targetX = player.x + player.width / 2 - window.innerWidth / 2;
+        const targetY = player.y + player.height / 2 - window.innerHeight / 2;
+
+        const maxX = WORLD_WIDTH - window.innerWidth;
+        const maxY = WORLD_HEIGHT - window.innerHeight;
+
+        cameraX = Math.max(0, Math.min(maxX, targetX));
+        cameraY = Math.max(0, Math.min(maxY, targetY));
+
+        world.style.transform = `translate3d(${-cameraX}px, ${-cameraY}px, 0)`;
+    }
+
+    function downloadMapAsPNG() {
+        const exportCanvas = document.createElement("canvas");
+        exportCanvas.width = WORLD_WIDTH;
+        exportCanvas.height = WORLD_HEIGHT;
+
+        const exportCtx = exportCanvas.getContext("2d");
+        exportCtx.drawImage(canvas, 0, 0);
+
+        const link = document.createElement("a");
+        link.download = "pirate_ship_map.png";
+        link.href = exportCanvas.toDataURL("image/png");
+        link.click();
+    }
+
+    function setKeyState(event, isPressed) {
+        switch (event.code) {
+            case "ArrowLeft":
+            case "KeyA":
+                keys.left = isPressed;
+                event.preventDefault();
+                break;
+
+            case "ArrowRight":
+            case "KeyD":
+                keys.right = isPressed;
+                event.preventDefault();
+                break;
+
+            case "ArrowUp":
+            case "KeyW":
+                keys.up = isPressed;
+                event.preventDefault();
+                break;
+
+            case "ArrowDown":
+            case "KeyS":
+                keys.down = isPressed;
+                event.preventDefault();
+                break;
+
+            case "ShiftLeft":
+            case "ShiftRight":
+                keys.shift = isPressed;
+                event.preventDefault();
+                break;
+        }
+    }
+
+    function getMouseWorldPosition(event) {
+        return {
+            x: event.clientX + cameraX,
+            y: event.clientY + cameraY
+        };
+    }
+
+    window.addEventListener("keydown", (event) => {
+        setKeyState(event, true);
+
+        if (event.key.toLowerCase() === "p") {
+            downloadMapAsPNG();
+        }
+
+        if (event.key.toLowerCase() === "h") {
+            Hole(
+                SHIP_X + 1250 + Math.random() * 4200,
+                SHIP_Y + 1500 + Math.random() * 420,
+                70 + Math.random() * 45,
+                Math.random() > 0.5 ? 1 : -1
+            );
+        }
+    });
+
+    window.addEventListener("keyup", (event) => {
+        setKeyState(event, false);
+    });
+
+    viewport.addEventListener("mousedown", (event) => {
+        if (event.button !== 0) {
+            return;
+        }
+
+        const mouse = getMouseWorldPosition(event);
+
+        Hole(
+            mouse.x,
+            mouse.y,
+            70 + Math.random() * 25,
+            Math.random() > 0.5 ? 1 : -1
+        );
+    });
+
+    function gameLoop() {
+        updateParticles();
+        drawParticles();
+
+        updatePlayer();
+        updateCamera();
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    buildStaticMapAndCollision();
+    gameLoop();
+</script>
+</body>
+</html>
